@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "500839323019",
+    "firebase_url": "https://gassenser-f4eb7-default-rtdb.europe-west1.firebasedatabase.app",
+    "project_id": "gassenser-f4eb7",
+    "storage_bucket": "gassenser-f4eb7.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:500839323019:android:33830eb231a877b597cb8e",
+        "android_client_info": {
+          "package_name": "com.example.gassensor"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCNvgsee47qDGQCAhljvJ6e_Z2KcBaJ71M"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
