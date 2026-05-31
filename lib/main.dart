@@ -4,101 +4,102 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import 'firebase_options.dart';
+import 'parking_slots_page.dart';
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(); // Initialize Firebase
-  runApp(MyApp());
+
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+
+  runApp(const MyApp());
 }
 
 class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return const MaterialApp(
       debugShowCheckedModeBanner: false,
-      home: GasSensorApp(),
+      home: SmartParkingApp(),
     );
   }
 }
 
-class GasSensorApp extends StatefulWidget {
+class SmartParkingApp extends StatefulWidget {
+  const SmartParkingApp({super.key});
+
   @override
-  _GasSensorAppState createState() => _GasSensorAppState();
+  State<SmartParkingApp> createState() => _SmartParkingAppState();
 }
 
-class _GasSensorAppState extends State<GasSensorApp> {
-  final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin =
+class _SmartParkingAppState extends State<SmartParkingApp> {
+  final FlutterLocalNotificationsPlugin notifications =
   FlutterLocalNotificationsPlugin();
-  int gasValue = 0; // To display gas value
-  late DatabaseReference gasRef; // Reference to Firebase Realtime Database
+
+  int freeSlots = 0;
+  int usedSlots = 0;
+
+  late DatabaseReference freeRef;
+  late DatabaseReference usedRef;
 
   @override
   void initState() {
     super.initState();
-    _initializeNotifications();
-    _requestNotificationPermission();
-    _listenToGasSensorData();
+    _initNotifications();
+    _requestPermission();
+    _listenToParkingData();
   }
 
-  // Initialize notifications
-  void _initializeNotifications() {
-    const androidInitialize = AndroidInitializationSettings('app_icon'); // Ensure app_icon exists
-    const initializationSettings =
-    InitializationSettings(android: androidInitialize);
-    flutterLocalNotificationsPlugin.initialize(
-      initializationSettings,
-      // Replace onSelectNotification with this:
-      onDidReceiveNotificationResponse: (NotificationResponse response) {
-        // Handle notification click
-        debugPrint("Notification clicked with payload: ${response.payload}");
-      },
-    );
+  void _initNotifications() {
+    const androidInit = AndroidInitializationSettings('app_icon');
+    const settings = InitializationSettings(android: androidInit);
+    notifications.initialize(settings);
   }
 
-
-  // Request notification permissions for Android 13+
-  Future<void> _requestNotificationPermission() async {
+  Future<void> _requestPermission() async {
     if (await Permission.notification.isDenied) {
       await Permission.notification.request();
     }
   }
 
-  // Show notification
   Future<void> _showNotification(String title, String body) async {
     const androidDetails = AndroidNotificationDetails(
-      'channel_id',
-      'Gas Notifications',
-      channelDescription: 'Notifications for gas levels',
+      'parking_channel',
+      'Parking Notifications',
+      channelDescription: 'Smart Parking Alerts',
       importance: Importance.max,
       priority: Priority.high,
-      ticker: 'ticker',
     );
-    const generalNotificationDetails =
-    NotificationDetails(android: androidDetails);
-
-    await flutterLocalNotificationsPlugin.show(
-      0, // Notification ID
-      title,
-      body,
-      generalNotificationDetails,
-    );
+    const details = NotificationDetails(android: androidDetails);
+    await notifications.show(0, title, body, details);
   }
 
-  // Listen to gas sensor data in Firebase Realtime Database
-  void _listenToGasSensorData() {
-    // Correct relative path to the gas value
-    gasRef = FirebaseDatabase.instance.ref('sensor/gasValue');
+  void _listenToParkingData() {
+    freeRef = FirebaseDatabase.instance.ref("parking/free");
+    usedRef = FirebaseDatabase.instance.ref("parking/used");
 
-    gasRef.onValue.listen((event) {
+    freeRef.onValue.listen((event) {
       final data = event.snapshot.value;
       if (data != null) {
         setState(() {
-          gasValue = int.parse(data.toString());
+          freeSlots = int.parse(data.toString());
         });
-
-        // Show notification if gas value exceeds 600
-        if (gasValue >= 600) {
-          _showNotification("Gas Leak Alert!", "Gas level is $gasValue.");
+        if (freeSlots == 0) {
+          _showNotification("Parking Full", "No free slots available!");
         }
+      }
+    });
+
+    usedRef.onValue.listen((event) {
+      final data = event.snapshot.value;
+      if (data != null) {
+        setState(() {
+          usedSlots = int.parse(data.toString());
+        });
       }
     });
   }
@@ -106,21 +107,61 @@ class _GasSensorAppState extends State<GasSensorApp> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text("Gas Sensor App")),
+      appBar: AppBar(
+        title: const Text("Smart Parking System"),
+        centerTitle: true,
+        backgroundColor: Colors.blueGrey,
+      ),
+      backgroundColor: Colors.grey[200],
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Text(
-              "Gas Sensor Reading:",
-              style: TextStyle(fontSize: 20),
-            ),
+            const Text("Available Slots", style: TextStyle(fontSize: 22)),
+            const SizedBox(height: 10),
             Text(
-              "$gasValue",
-              style: const TextStyle(
-                fontSize: 50,
+              "$freeSlots",
+              style: TextStyle(
+                fontSize: 60,
                 fontWeight: FontWeight.bold,
-                color: Colors.red,
+                color: freeSlots == 0 ? Colors.red : Colors.green,
+              ),
+            ),
+            const SizedBox(height: 25),
+            const Text("Used Slots", style: TextStyle(fontSize: 22)),
+            const SizedBox(height: 10),
+            Text(
+              "$usedSlots",
+              style: const TextStyle(
+                fontSize: 45,
+                fontWeight: FontWeight.bold,
+                color: Colors.orange,
+              ),
+            ),
+            // زر جديد: الانتقال لصفحة إدارة المواقف
+            const SizedBox(height: 40),
+            ElevatedButton.icon(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const ParkingSlotsPage(),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.garage_outlined),
+              label: const Text(
+                'إدارة الكراجات',
+                style: TextStyle(fontSize: 16, fontFamily: 'Cairo'),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF1A2A4A),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 28, vertical: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
           ],
@@ -131,7 +172,6 @@ class _GasSensorAppState extends State<GasSensorApp> {
 
   @override
   void dispose() {
-    gasRef.onDisconnect(); // Cleanup Firebase listeners
     super.dispose();
   }
 }
